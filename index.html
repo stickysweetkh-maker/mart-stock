@@ -1296,6 +1296,11 @@ document.addEventListener('submit', e => {
     const category = f.category.value.trim(), unit = f.unit.value.trim();
     if (!category) return err('Choose or type a category.');
     if (!unit) return err('Enter a unit, for example pcs or kg.');
+    const knownCat = state.categories.some(c => c.toLowerCase() === category.toLowerCase());
+    const knownUnit = ['pcs', 'kg', 'L', 'pack', ...state.products.map(p => p.unit)]
+      .some(u => String(u).toLowerCase() === unit.toLowerCase());
+    if (!isAdmin() && !knownCat) return err('Only an admin can add a new category. Pick one from the list.');
+    if (!isAdmin() && !knownUnit) return err('Only an admin can add a new unit. Pick one from the list.');
     const item = {sku, name, category, unit,
                   reorder, cost, price, discount, qty: p ? p.qty : openQty};
     if (!state.categories.some(c => c.toLowerCase() === category.toLowerCase())) state.categories.push(category);
