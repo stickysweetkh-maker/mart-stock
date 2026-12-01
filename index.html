@@ -675,12 +675,36 @@ function fillMoves() {
 
 function historyCard() {
   const list = state.counts.filter(c => c.storeId === state.currentStore).sort((a, b) => b.ts - a.ts);
+  const prods = curProducts();
+  const prod = prods.find(p => p.id === ui.cprod) || prods[0] || null;
+  const detail = c => `<tr><td colspan="5" style="padding:0 0 12px"><div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th class="num">Value difference</th></tr></thead>
+    <tbody>${(c.lines || []).map(l => {
+      const p = state.products.find(x => x.id === l.productId);
+      return `<tr><td>${esc(p ? p.name : 'Removed item')}</td><td class="num">${num(l.expected)}</td>
+        <td class="num">${num(l.counted)}</td><td class="num">${(l.delta > 0 ? '+' : '') + num(l.delta)}</td>
+        <td class="num">${money(l.delta * (p ? p.cost : 0))}</td></tr>`;
+    }).join('')}</tbody></table></div></td></tr>`;
+  const prodRows = prod ? list.filter(c => (c.lines || []).some(l => l.productId === prod.id)).map(c => {
+    const l = c.lines.find(x => x.productId === prod.id);
+    return `<tr><td>${fmtDate(c.ts)}</td><td>${esc(c.counter || '—')}</td><td class="num">${num(l.expected)}</td>
+      <td class="num">${num(l.counted)}</td><td class="num">${(l.delta > 0 ? '+' : '') + num(l.delta)}</td></tr>`;
+  }) : [];
   return `<div class="card"><h2>Past counts</h2><div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Counted by</th><th class="num">Items</th><th class="num">Items off</th><th class="num">Value difference</th></tr></thead>
-    <tbody>${list.length ? list.map(c => `<tr><td>${fmtDate(c.ts)}</td><td>${esc(c.counter || '—')}</td>
+    <tbody>${list.length ? list.map(c => `<tr data-action="open-count" data-id="${c.id}" style="cursor:pointer"><td>${fmtDate(c.ts)}</td><td>${esc(c.counter || '—')}</td>
       <td class="num">${num(countItems(c))}</td><td class="num">${num(countOff(c))}</td>
-      <td class="num">${money(c.valueDiff)}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">No counts yet.</td></tr>'}</tbody>
-  </table></div></div>`;
+      <td class="num">${money(c.valueDiff)}</td></tr>${ui.openCount === c.id ? detail(c) : ''}`).join('') : '<tr><td colspan="5" class="empty">No counts yet.</td></tr>'}</tbody>
+  </table></div>
+  <p class="sub" style="font-size:12px;margin:8px 0 0">Click a count to see every item in it.</p></div>
+  <div class="card"><h2>Count by product</h2>
+    ${prod ? `<label class="field" style="max-width:360px;margin-bottom:10px"><span>Item</span>
+      <select id="cprod">${prods.map(p => `<option value="${p.id}" ${p.id === prod.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Counted by</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th></tr></thead>
+        <tbody>${prodRows.length ? prodRows.join('') : '<tr><td colspan="5" class="empty">This item has not been counted yet.</td></tr>'}</tbody>
+      </table></div>` : '<div class="empty">Add items to see their counts.</div>'}
+  </div>`;
 }
 
 function viewCount() {
@@ -1133,6 +1157,7 @@ document.addEventListener('click', e => {
     }
 
     case 'start-count': startDraft(); render(); break;
+    case 'open-count': ui.openCount = ui.openCount === id ? null : id; render(); break;
     case 'finish-count': finishCount(); break;
     case 'ask-discard-count': ui.pendingDiscard = true; render(); break;
     case 'cancel-discard-count': ui.pendingDiscard = false; render(); break;
@@ -1208,6 +1233,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'cat') { ui.cat = e.target.value; fillProducts(); }
   if (e.target.id === 'mfilter') { ui.mtype = e.target.value; fillMoves(); }
+  if (e.target.id === 'cprod') { ui.cprod = e.target.value; render(); }
   if (e.target.id === 'rfrom' || e.target.id === 'rto') { ui[e.target.id === 'rfrom' ? 'from' : 'to'] = e.target.value; render(); }
   if (e.target.id === 'storesel' && e.target.value) {
     state.currentStore = e.target.value; ui.pendingDelete = null; save(); render();
