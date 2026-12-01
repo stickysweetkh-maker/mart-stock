@@ -137,9 +137,9 @@ dialog::backdrop{background:rgb(0 0 0 / .45)}
     <div class="grid-form">
       <label class="field"><span>SKU</span><input name="sku" maxlength="20" autocomplete="off"></label>
       <label class="field"><span>Unit</span>
-        <select name="unit"><option>pcs</option><option>kg</option><option>L</option><option>pack</option></select></label>
+        <input name="unit" id="punit" list="unitlist" maxlength="12" autocomplete="off" placeholder="pcs, kg, L, pack or your own"><datalist id="unitlist"></datalist></label>
       <label class="field full"><span>Item name</span><input name="name" maxlength="80"></label>
-      <label class="field"><span>Category</span><select name="category" id="pcat"></select></label>
+      <label class="field"><span>Category</span><input name="category" id="pcat" list="catlist" maxlength="30" autocomplete="off" placeholder="Pick or type a new category"><datalist id="catlist"></datalist></label>
       <label class="field"><span>Reorder at (units)</span><input name="reorder" type="number" min="0" step="any"></label>
       <label class="field"><span>Cost per unit</span><input name="cost" type="number" min="0" step="0.01"></label>
       <label class="field"><span>Sell price per unit</span><input name="price" type="number" min="0" step="0.01"></label>
@@ -1050,7 +1050,10 @@ function openProductForm(id) {
   ui.editId = p ? p.id : null;
   $('#dtitle').textContent = p ? 'Edit product' : 'Add product';
   $('#openwrap').hidden = !!p;
-  $('#pcat').innerHTML = state.categories.map(c => `<option>${esc(c)}</option>`).join('');
+  const cats = [...new Set([...state.categories, ...state.products.map(p => p.category)].filter(Boolean))].sort();
+  $('#catlist').innerHTML = cats.map(c => `<option value="${esc(c)}"></option>`).join('');
+  const units = [...new Set(['pcs', 'kg', 'L', 'pack', ...state.products.map(p => p.unit)].filter(Boolean))];
+  $('#unitlist').innerHTML = units.map(u => `<option value="${esc(u)}"></option>`).join('');
   f.sku.value = p ? p.sku : '';
   f.name.value = p ? p.name : '';
   f.unit.value = p ? p.unit : 'pcs';
@@ -1290,8 +1293,12 @@ document.addEventListener('submit', e => {
     if (discount !== null && (!isFinite(discount) || discount < 0 || discount >= 100))
       return err('The discount must be between 0 and 99%.');
     const p = ui.editId ? state.products.find(x => x.id === ui.editId) : null;
-    const item = {sku, name, category: f.category.value, unit: f.unit.value,
+    const category = f.category.value.trim(), unit = f.unit.value.trim();
+    if (!category) return err('Choose or type a category.');
+    if (!unit) return err('Enter a unit, for example pcs or kg.');
+    const item = {sku, name, category, unit,
                   reorder, cost, price, discount, qty: p ? p.qty : openQty};
+    if (!state.categories.some(c => c.toLowerCase() === category.toLowerCase())) state.categories.push(category);
     if (p) Object.assign(p, item);
     else {
       const newP = {id: uid(), ...item, storeId: state.currentStore};
