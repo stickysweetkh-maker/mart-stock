@@ -179,7 +179,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx9GpO5PyXGUpRYFYoM-
 const KEY = 'mart-stock-control-v2';
 const SYNC_KEY_STORE = 'mart-stock-sync-key-v1';
 const CATS = ['Dairy','Bakery','Produce','Beverages','Pantry','Household','Snacks','Frozen'];
-const ACT = {in:'Received', sale:'Sold', count:'Counted', open:'Opening stock'};
+const ACT = {in:'Received', sale:'Sold', damage:'Damaged / lost', count:'Counted', open:'Opening stock'};
 const LABEL = {ok:'In stock', low:'Low', out:'Out'};
 
 const $ = s => document.querySelector(s);
@@ -511,7 +511,7 @@ function applyMove({productId, type, qty, note}) {
   if (!p) return 'Choose an item.';
   let delta;
   if (type === 'in') delta = qty;
-  else if (type === 'sale') {
+  else if (type === 'sale' || type === 'damage') {
     if (qty > p.qty) return `Only ${num(p.qty)} ${p.unit} on hand.`;
     delta = -qty;
   } else delta = round3(qty - p.qty);
@@ -630,7 +630,7 @@ function fillProducts() {
 function viewMovements() {
   if (!cur()) return noMart();
   const opts = curProducts().map(p => `<option value="${p.id}">${esc(p.name)} (${num(p.qty)} ${esc(p.unit)})</option>`).join('');
-  const kinds = [['in','Receive'],['sale','Sell'],['both','Receive & sell'],['count','Count']];
+  const kinds = [['in','Receive'],['sale','Sell'],['both','Receive & sell'],['damage','Damaged / lost'],['count','Count']];
   return `
   <div class="head"><div><h1>Stock movements</h1><p class="sub">${esc(cur().name)} · every change is recorded here.</p></div></div>
   <div class="grid2">
@@ -650,7 +650,7 @@ function viewMovements() {
         <label class="field full" id="mqty2wrap" style="display:none"><span>Sold (in the item's unit)</span>
           <input id="mqty2" type="number" min="0" step="any" inputmode="decimal" placeholder="Units sold in the same entry"></label>
         <label class="field full"><span>Note (optional)</span>
-          <input id="mnote" maxlength="120" placeholder="Supplier, reason, invoice"></label>
+          <input id="mnote" maxlength="120" placeholder="Supplier, reason, invoice, or what was damaged"></label>
       </div>
       <p class="sub" style="font-size:12px;margin:8px 0 0">For a count, enter the total you counted on the shelf. The difference is logged.</p>
       <p class="err" id="merr"></p>
