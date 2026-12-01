@@ -754,6 +754,46 @@ function finishCount() {
   save(); render(); toast('Count saved and stock updated');
 }
 
+function periodKey(ts, kind) {
+  const d = new Date(ts), two = n => String(n).padStart(2, '0');
+  if (kind === 'monthly')
+    return {key: `${d.getFullYear()}-${two(d.getMonth() + 1)}`,
+            label: d.toLocaleDateString('en-US', {month: 'long', year: 'numeric'})};
+  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return {key: `${mon.getFullYear()}-${two(mon.getMonth() + 1)}-${two(mon.getDate())}`,
+          label: 'Week of ' + mon.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})};
+}
+function periodRows(kind) {
+  const groups = {};
+  curMoves().forEach(m => {
+    const {key, label} = periodKey(m.ts, kind);
+    const g = groups[key] || (groups[key] = {label, received: 0, sold: 0, sales: 0, damaged: 0});
+    const p = state.products.find(x => x.id === m.productId);
+    if (m.type === 'in') g.received += m.delta;
+    else if (m.type === 'sale') { g.sold -= m.delta; g.sales -= m.delta * (p ? effPrice(p) : 0); }
+    else if (m.type === 'damage') g.damaged -= m.delta;
+  });
+  return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([, g]) => g);
+}
+function periodCard() {
+  const kind = ui.period === 'monthly' ? 'monthly' : 'weekly';
+  const rows = periodRows(kind);
+  return `<div class="card">
+    <div class="head" style="margin-bottom:12px"><h2 style="margin:0">${kind === 'monthly' ? 'Monthly' : 'Weekly'} report</h2>
+      <div class="seg" role="group" aria-label="Report period">
+        <button type="button" data-period="weekly" aria-pressed="${kind === 'weekly'}">Weekly</button>
+        <button type="button" data-period="monthly" aria-pressed="${kind === 'monthly'}">Monthly</button>
+      </div></div>
+    <p class="sub" style="font-size:12px;margin:0 0 10px">Sales value uses each item's current price. Weeks start on Monday. Latest 12 periods.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Period</th><th class="num">Received</th><th class="num">Sold</th><th class="num">Sales value</th><th class="num">Damaged / lost</th></tr></thead>
+      <tbody>${rows.length ? rows.map(g => `<tr><td>${esc(g.label)}</td><td class="num">${num(g.received)}</td>
+        <td class="num">${num(g.sold)}</td><td class="num">${money(g.sales)}</td><td class="num">${num(g.damaged)}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty">No movements yet.</td></tr>'}</tbody>
+    </table></div>
+  </div>`;
+}
+
 function viewReports() {
   if (!cur()) return noMart();
   const cats = {};
@@ -766,6 +806,7 @@ function viewReports() {
   const total = rows.reduce((a, [, c]) => a + c.retail, 0) || 1;
   return `
   <div class="head"><div><h1>Reports</h1><p class="sub">${esc(cur().name)} · where your stock value sits.</p></div></div>
+  ${periodCard()}
   <div class="grid2">
     <div class="card">
       <h2>Value by category</h2>
@@ -998,7 +1039,8 @@ function openStoreForm(id) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-view],[data-go],[data-action],[data-kind]');
+  const t = e.target.closest('[data-view],[data-go],[data-action],[data-kind],[data-period]');
+  if (t && t.dataset.period) { ui.period = t.dataset.period; render(); return; }
   if (!t) return;
   if (t.dataset.view || t.dataset.go) {
     ui.view = t.dataset.view || t.dataset.go;
