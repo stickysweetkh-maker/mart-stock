@@ -755,6 +755,7 @@ function finishCount() {
 }
 
 function periodKey(ts, kind) {
+  if (kind === 'custom') return {key: 'range', label: `${ui.from} to ${ui.to}`};
   const d = new Date(ts), two = n => String(n).padStart(2, '0');
   if (kind === 'monthly')
     return {key: `${d.getFullYear()}-${two(d.getMonth() + 1)}`,
@@ -765,7 +766,8 @@ function periodKey(ts, kind) {
 }
 function periodRows(kind) {
   const groups = {};
-  curMoves().forEach(m => {
+  const from = new Date(ui.from + 'T00:00').getTime(), to = new Date(ui.to + 'T23:59:59.999').getTime();
+  curMoves().filter(m => kind !== 'custom' || (m.ts >= from && m.ts <= to)).forEach(m => {
     const {key, label} = periodKey(m.ts, kind);
     const g = groups[key] || (groups[key] = {label, received: 0, sold: 0, sales: 0, damaged: 0});
     const p = state.products.find(x => x.id === m.productId);
@@ -776,15 +778,22 @@ function periodRows(kind) {
   return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([, g]) => g);
 }
 function periodCard() {
-  const kind = ui.period === 'monthly' ? 'monthly' : 'weekly';
-  const rows = periodRows(kind);
+  const kind = ['monthly', 'custom'].includes(ui.period) ? ui.period : 'weekly';
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (!ui.from) ui.from = iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  if (!ui.to) ui.to = iso(new Date());
+  const badRange = kind === 'custom' && ui.from > ui.to;
+  const rows = badRange ? [] : periodRows(kind);
   return `<div class="card">
-    <div class="head" style="margin-bottom:12px"><h2 style="margin:0">${kind === 'monthly' ? 'Monthly' : 'Weekly'} report</h2>
+    <div class="head" style="margin-bottom:12px"><h2 style="margin:0">${kind === 'custom' ? 'Custom range' : kind === 'monthly' ? 'Monthly' : 'Weekly'} report</h2>
       <div class="seg" role="group" aria-label="Report period">
         <button type="button" data-period="weekly" aria-pressed="${kind === 'weekly'}">Weekly</button>
         <button type="button" data-period="monthly" aria-pressed="${kind === 'monthly'}">Monthly</button>
+        <button type="button" data-period="custom" aria-pressed="${kind === 'custom'}">Custom range</button>
       </div></div>
-    <p class="sub" style="font-size:12px;margin:0 0 10px">Sales value uses each item's current price. Weeks start on Monday. Latest 12 periods.</p>
+    ${kind === 'custom' ? `<div class="row" style="margin-bottom:10px"><label class="field"><span>From</span><input id="rfrom" type="date" value="${ui.from}"></label><label class="field"><span>To</span><input id="rto" type="date" value="${ui.to}"></label></div>` : ''}
+    ${badRange ? '<p class="err">The To date must be on or after the From date.</p>' : ''}
+    <p class="sub" style="font-size:12px;margin:0 0 10px">Sales value uses each item's current price.${kind === 'custom' ? '' : ' Weeks start on Monday. Latest 12 periods.'}</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Period</th><th class="num">Received</th><th class="num">Sold</th><th class="num">Sales value</th><th class="num">Damaged / lost</th></tr></thead>
       <tbody>${rows.length ? rows.map(g => `<tr><td>${esc(g.label)}</td><td class="num">${num(g.received)}</td>
@@ -1164,6 +1173,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'cat') { ui.cat = e.target.value; fillProducts(); }
   if (e.target.id === 'mfilter') { ui.mtype = e.target.value; fillMoves(); }
+  if (e.target.id === 'rfrom' || e.target.id === 'rto') { ui[e.target.id === 'rfrom' ? 'from' : 'to'] = e.target.value; render(); }
   if (e.target.id === 'storesel' && e.target.value) {
     state.currentStore = e.target.value; ui.pendingDelete = null; save(); render();
   }
