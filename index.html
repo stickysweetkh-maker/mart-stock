@@ -630,7 +630,7 @@ function fillProducts() {
 function viewMovements() {
   if (!cur()) return noMart();
   const opts = curProducts().map(p => `<option value="${p.id}">${esc(p.name)} (${num(p.qty)} ${esc(p.unit)})</option>`).join('');
-  const kinds = [['in','Receive'],['sale','Sell'],['count','Count']];
+  const kinds = [['in','Receive'],['sale','Sell'],['both','Receive & sell'],['count','Count']];
   return `
   <div class="head"><div><h1>Stock movements</h1><p class="sub">${esc(cur().name)} · every change is recorded here.</p></div></div>
   <div class="grid2">
@@ -645,8 +645,10 @@ function viewMovements() {
         </div>
         <label class="field full"><span>Item</span>
           <select id="mprod" required><option value="">Choose an item</option>${opts}</select></label>
-        <label class="field full"><span>Quantity (in the item's unit)</span>
+        <label class="field full"><span id="mqtylabel">Quantity (in the item's unit)</span>
           <input id="mqty" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label class="field full" id="mqty2wrap" style="display:none"><span>Sold (in the item's unit)</span>
+          <input id="mqty2" type="number" min="0" step="any" inputmode="decimal" placeholder="Units sold in the same entry"></label>
         <label class="field full"><span>Note (optional)</span>
           <input id="mnote" maxlength="120" placeholder="Supplier, reason, invoice"></label>
       </div>
@@ -1006,6 +1008,9 @@ document.addEventListener('click', e => {
   if (t.dataset.kind) {
     $('#mtype').value = t.dataset.kind;
     document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+    const both = t.dataset.kind === 'both';
+    $('#mqty2wrap').style.display = both ? '' : 'none';
+    $('#mqtylabel').textContent = both ? 'Received (added to stock)' : "Quantity (in the item's unit)";
     return;
   }
   const id = t.dataset.id;
@@ -1218,6 +1223,18 @@ document.addEventListener('submit', e => {
     const err = m => { $('#merr').textContent = m; };
     const type = $('#mtype').value, productId = $('#mprod').value;
     const qty = parseFloat($('#mqty').value);
+    if (type === 'both') {
+      const received = qty || 0, sold = parseFloat($('#mqty2').value || 0);
+      if (!productId) return err('Choose an item.');
+      if (![received, sold].every(n => isFinite(n) && n >= 0) || (received === 0 && sold === 0))
+        return err('Enter the received and sold quantities.');
+      const p = state.products.find(x => x.id === productId);
+      if (p && sold > p.qty + received) return err(`Only ${num(p.qty + received)} ${p.unit} would be on hand.`);
+      const note = $('#mnote').value.trim();
+      if (received > 0) applyMove({productId, type: 'in', qty: round3(received), note});
+      if (sold > 0) applyMove({productId, type: 'sale', qty: round3(sold), note});
+      toast('Stock added and sale recorded'); render(); return;
+    }
     if (!productId) return err('Choose an item.');
     if (!isFinite(qty) || qty < 0 || (type !== 'count' && qty === 0))
       return err(type === 'count' ? 'Enter the counted total (0 or more).' : 'Enter a quantity above zero.');
