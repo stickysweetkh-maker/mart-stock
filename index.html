@@ -97,6 +97,7 @@ dialog::backdrop{background:rgb(0 0 0 / .45)}
     <form id="authform" novalidate>
       <label class="field"><span>Username</span><input name="user" maxlength="30" autocomplete="username"></label>
       <label class="field" id="name-wrap"><span>Full name</span><input name="display" maxlength="60" autocomplete="name"></label>
+      <label class="field" id="key-wrap"><span>Sync secret word</span><input name="key" type="password" autocomplete="off"></label>
       <label class="field"><span>Password</span><input name="pass" type="password" autocomplete="current-password"></label>
       <p class="err" id="autherr"></p>
       <button class="btn primary" type="submit" id="authbtn">Sign in</button>
@@ -391,15 +392,18 @@ function guard(u, role, active) {
   return null;
 }
 function showAuth() {
-  if (syncKey && !synced) {
-    $('#auth-title').textContent = "Can't reach the sheet";
-    $('#auth-sub').textContent = 'Check the sync secret word on the Sync page after signing in, or try again later.';
-    $('#name-wrap').hidden = true;
-    $('#authform').hidden = true;
-    $('#auth').hidden = false; $('#app').hidden = true;
+  $('#key-wrap').hidden = synced;
+  $('#name-wrap').hidden = true;
+  $('#autherr').textContent = '';
+  $('#auth').hidden = false;
+  $('#app').hidden = true;
+  if (!synced) {
+    authMode = 'login';
+    $('#auth-title').textContent = 'Connect to your sheet';
+    $('#auth-sub').textContent = 'Enter the sync secret word, then your username and password.';
+    $('#authbtn').textContent = 'Connect and sign in';
     return;
   }
-  $('#authform').hidden = false;
   authMode = users.length ? 'login' : 'setup';
   const setup = authMode === 'setup';
   $('#auth-title').textContent = setup ? 'Create the owner account' : 'Sign in';
@@ -407,9 +411,6 @@ function showAuth() {
   $('#name-wrap').hidden = !setup;
   $('#authbtn').textContent = setup ? 'Create account' : 'Sign in';
   $('#authform').reset();
-  $('#autherr').textContent = '';
-  $('#auth').hidden = false;
-  $('#app').hidden = true;
 }
 function signIn(u) {
   me = u;
@@ -426,6 +427,16 @@ function signOut() {
 }
 async function handleAuth(f) {
   const err = m => { $('#autherr').textContent = m; };
+  if (!synced) {
+    const typed = f.key ? f.key.value.trim() : '';
+    if (typed) { syncKey = typed; try { localStorage.setItem(SYNC_KEY_STORE, typed); } catch (e) {} }
+    if (!syncKey) return err('Enter the sync secret word.');
+    err('Connecting to the sheet…');
+    await pullRemote();
+    if (!synced) return err(sync.error || 'Could not reach the sheet. Check the secret word.');
+    showAuth();
+    return;
+  }
   const username = f.user.value.trim().toLowerCase(), pass = f.pass.value;
   if (!username || !pass) return err('Enter your username and password.');
   if (authMode === 'setup') {
