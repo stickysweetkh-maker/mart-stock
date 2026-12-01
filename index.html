@@ -1,0 +1,1176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mart Stock Control</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Sans:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#f2f5f3;--surface:#ffffff;--ink:#16211c;--muted:#5b6a62;--line:#d8e1dc;--accent:#0d6a5a;--accent-ink:#ffffff;--warn:#8a5300;--warn-bg:#fcefd8;--bad:#b3261e;--bad-bg:#fbe2de;--good:#1c7440;--good-bg:#dcf1e3;--font-display:"Instrument Sans",Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,monospace;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0e1713;--surface:#16211c;--ink:#e4ede8;--muted:#95a79d;--line:#2a3a33;--accent:#4fc2ab;--accent-ink:#052019;--warn:#f0b35a;--warn-bg:#3a2b12;--bad:#ff8c82;--bad-bg:#3f1f1c;--good:#7fd69b;--good-bg:#183324;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1713;--surface:#16211c;--ink:#e4ede8;--muted:#95a79d;--line:#2a3a33;--accent:#4fc2ab;--accent-ink:#052019;--warn:#f0b35a;--warn-bg:#3a2b12;--bad:#ff8c82;--bad-bg:#3f1f1c;--good:#7fd69b;--good-bg:#183324;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font-body)}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:20px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px;min-width:0}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:34px;height:34px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 15px var(--font-display)}
+.brand b{font:600 15px var(--font-display);display:block}
+.brand small{color:var(--muted);font-size:12px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;color:var(--muted);font:600 14px var(--font-body);padding:9px 10px;border-radius:6px;cursor:pointer;text-align:left}
+.nav button[aria-current="page"]{background:var(--bg);color:var(--ink)}
+.side-foot{margin-top:auto;color:var(--muted);font-size:12px}
+.field{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.main{padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));min-width:0}
+.view{max-width:1120px;display:grid;gap:18px}
+h1{font:700 26px/1.2 var(--font-display);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h2{font:600 15px var(--font-display);margin:0 0 12px}
+.sub{color:var(--muted);margin:4px 0 0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+.kpi .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kpi .val{font:600 24px var(--font-display);font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi.alert .val{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;font-family:var(--font-mono);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sku{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--good-bg);color:var(--good)}
+.pill.low{background:var(--warn-bg);color:var(--warn)}
+.pill.out{background:var(--bad-bg);color:var(--bad)}
+.btn{font:600 13px var(--font-body);border-radius:6px;padding:7px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.nav button:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+@media (max-width:560px){.grid-form{grid-template-columns:minmax(0,1fr)}}
+.err{color:var(--bad);font-size:13px;min-height:1.4em;margin:8px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;width:fit-content}
+.seg button{font:600 13px var(--font-body);background:var(--bg);color:var(--ink);border:0;padding:7px 14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.banner{background:var(--warn-bg);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:6px;padding:10px 12px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.empty{color:var(--muted);text-align:center;padding:28px 12px}
+.good-text{color:var(--good)}
+.bad-text{color:var(--bad)}
+.auth{min-height:100vh;display:grid;place-items:center;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.auth-card{width:min(400px,100%);display:grid;gap:14px}
+.auth-card form{display:grid;gap:12px}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgb(0 0 0 / .45)}
+#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:6px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{flex-direction:row;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-left,0px));overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .brand small,.side-foot{display:none}
+  .side .field{flex:0 0 auto}
+  .nav{flex-direction:row;gap:4px}
+  .nav button{width:auto;white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+
+<section class="auth" id="auth" hidden>
+  <div class="card auth-card">
+    <div class="brand"><span class="mark">M</span><div><b>Mart Stock</b><small>Control</small></div></div>
+    <h1 id="auth-title">Sign in</h1>
+    <p class="sub" id="auth-sub"></p>
+    <form id="authform" novalidate>
+      <label class="field"><span>Username</span><input name="user" maxlength="30" autocomplete="username"></label>
+      <label class="field" id="name-wrap"><span>Full name</span><input name="display" maxlength="60" autocomplete="name"></label>
+      <label class="field"><span>Password</span><input name="pass" type="password" autocomplete="current-password"></label>
+      <p class="err" id="autherr"></p>
+      <button class="btn primary" type="submit" id="authbtn">Sign in</button>
+    </form>
+  </div>
+</section>
+
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <div class="brand"><span class="mark">M</span><div><b>Mart Stock</b><small>Control</small></div></div>
+    <label class="field"><span>Current mart</span><select id="storesel"></select></label>
+    <nav class="nav" id="nav">
+      <button data-view="dashboard">Dashboard</button>
+      <button data-view="products">Products <span id="pcount" class="sub"></span></button>
+      <button data-view="movements">Movements</button>
+      <button data-view="count">Stock count</button>
+      <button data-view="reports">Reports</button>
+      <button data-view="sync">Sync</button>
+      <button data-view="marts">Marts</button>
+      <button data-view="admin">Admin</button>
+    </nav>
+    <div class="side-foot">
+      <div id="meline" style="margin-bottom:8px;color:var(--ink)"></div>
+      <div id="syncline" style="margin-bottom:8px"></div>
+      <button class="btn sm" data-action="sign-out">Sign out</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div id="banner"></div>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form id="pform" novalidate>
+    <h2 id="dtitle">Add product</h2>
+    <div class="grid-form">
+      <label class="field"><span>SKU</span><input name="sku" maxlength="20" autocomplete="off"></label>
+      <label class="field"><span>Unit</span>
+        <select name="unit"><option>pcs</option><option>kg</option><option>L</option><option>pack</option></select></label>
+      <label class="field full"><span>Item name</span><input name="name" maxlength="80"></label>
+      <label class="field"><span>Category</span><select name="category" id="pcat"></select></label>
+      <label class="field"><span>Reorder at (units)</span><input name="reorder" type="number" min="0" step="any"></label>
+      <label class="field"><span>Cost per unit</span><input name="cost" type="number" min="0" step="0.01"></label>
+      <label class="field"><span>Sell price per unit</span><input name="price" type="number" min="0" step="0.01"></label>
+      <label class="field full" id="openwrap"><span>Opening on hand</span><input name="qty" type="number" min="0" step="any"></label>
+    </div>
+    <p class="err" id="perr"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn" data-action="close-dlg">Cancel</button>
+      <button class="btn primary" type="submit">Save product</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sdlg">
+  <form id="sform" novalidate>
+    <h2 id="stitle">Add mart</h2>
+    <div class="grid-form">
+      <label class="field full"><span>Mart name</span><input name="name" maxlength="60" placeholder="e.g. Riverside Mart"></label>
+      <label class="field full"><span>Address</span><input name="address" maxlength="160" placeholder="Street, district, city"></label>
+      <label class="field"><span>Phone</span><input name="phone" maxlength="30"></label>
+      <label class="field"><span>Notes</span><input name="notes" maxlength="160" placeholder="Opening hours, manager"></label>
+    </div>
+    <p class="err" id="serr"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn" data-action="close-dlg">Cancel</button>
+      <button class="btn primary" type="submit">Save mart</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- configuration ---------- */
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx9GpO5PyXGUpRYFYoM-UFffh_vLOh5bMQE7HNdOr0Fl08OHHaq6WbwQjhU5xyIg3B9HQ/exec';
+const KEY = 'mart-stock-control-v2';
+const SYNC_KEY_STORE = 'mart-stock-sync-key-v1';
+const CATS = ['Dairy','Bakery','Produce','Beverages','Pantry','Household','Snacks','Frozen'];
+const ACT = {in:'Received', sale:'Sold', count:'Counted', open:'Opening stock'};
+const LABEL = {ok:'In stock', low:'Low', out:'Out'};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n || 0);
+const num = n => new Intl.NumberFormat('en-US',{maximumFractionDigits:3}).format(n || 0);
+const round3 = n => Math.round(n * 1000) / 1000;
+const uid = () => Math.random().toString(36).slice(2, 10);
+const fmtTime = ts => new Date(ts).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const fmtDate = ts => new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const toMs = v => typeof v === 'number' ? v : (Date.parse(v) || Date.now());
+const status = p => p.qty <= 0 ? 'out' : p.qty <= p.reorder ? 'low' : 'ok';
+const pill = p => `<span class="pill ${status(p)}">${LABEL[status(p)]}</span>`;
+const suggest = p => Math.max(0, round3(p.reorder * 2 - p.qty));
+const countItems = c => c.items ?? (c.lines ? c.lines.length : 0);
+const countOff = c => c.itemsOff ?? (c.lines ? c.lines.filter(l => l.delta !== 0).length : 0);
+
+/* ---------- local storage ---------- */
+function seed() {
+  const sid = 'sample-mart';
+  const h = hrs => Date.now() - hrs * 3600e3;
+  const stores = [{id:sid, name:'Sample Mart', address:'Example street, your city', phone:'', notes:'', sample:true}];
+  const products = [
+    {id:'p1', sku:'MK-1001', name:'Fresh milk 1 L', category:'Dairy', unit:'L', cost:0.85, price:1.25, qty:24, reorder:12},
+    {id:'p2', sku:'YG-2002', name:'Plain yogurt 500 g', category:'Dairy', unit:'pcs', cost:0.90, price:1.40, qty:6, reorder:10},
+    {id:'p3', sku:'BR-3001', name:'White loaf, sliced', category:'Bakery', unit:'pcs', cost:1.10, price:1.75, qty:9, reorder:8},
+    {id:'p4', sku:'EG-3005', name:'Eggs, tray of 10', category:'Dairy', unit:'pcs', cost:2.20, price:3.25, qty:0, reorder:6},
+    {id:'p5', sku:'BN-4001', name:'Bananas', category:'Produce', unit:'kg', cost:0.60, price:0.95, qty:14, reorder:10},
+    {id:'p6', sku:'TM-4003', name:'Tomatoes', category:'Produce', unit:'kg', cost:1.20, price:1.90, qty:4, reorder:8},
+    {id:'p7', sku:'CL-5001', name:'Cola 330 ml', category:'Beverages', unit:'pcs', cost:0.40, price:0.75, qty:48, reorder:24},
+    {id:'p8', sku:'OJ-5004', name:'Orange juice 1 L', category:'Beverages', unit:'L', cost:1.30, price:2.10, qty:11, reorder:6},
+    {id:'p9', sku:'RC-6001', name:'Jasmine rice 5 kg', category:'Pantry', unit:'pcs', cost:3.80, price:5.50, qty:15, reorder:6},
+    {id:'p10', sku:'DT-7001', name:'Dish soap 750 ml', category:'Household', unit:'pcs', cost:1.10, price:1.80, qty:3, reorder:5},
+    {id:'p11', sku:'CH-8001', name:'Potato chips 150 g', category:'Snacks', unit:'pcs', cost:0.70, price:1.20, qty:0, reorder:12}
+  ].map(p => ({...p, storeId:sid}));
+  const moves = [
+    {id:uid(), ts:h(2), productId:'p1', type:'in', delta:12, after:24, note:'Morning delivery', storeId:sid},
+    {id:uid(), ts:h(5), productId:'p2', type:'sale', delta:-4, after:6, note:'', storeId:sid},
+    {id:uid(), ts:h(9), productId:'p4', type:'sale', delta:-9, after:0, note:'', storeId:sid}
+  ];
+  return {stores, products, moves, currentStore:sid, categories:[...CATS], counts:[], countDrafts:{}};
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (!s.categories) s.categories = [...CATS];
+      if (!s.counts) s.counts = [];
+      if (!s.countDrafts) s.countDrafts = {};
+      return s;
+    }
+  } catch (e) {}
+  return seed();
+}
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function save() { saveLocal(); queuePush(); }
+
+let state = load();
+let ui = {view:'dashboard', q:'', cat:'', mtype:'', pendingDelete:null, pendingStore:null, editId:null, editStoreId:null, pendingUser:null, pendingWipe:false, pendingDiscard:false, restoreText:'', restoreData:null};
+
+/* ---------- sync with the Google Sheet ---------- */
+let syncKey = '';
+try { syncKey = localStorage.getItem(SYNC_KEY_STORE) || ''; } catch (e) {}
+let sync = {status: syncKey ? 'idle' : 'nokey', last: null, error: ''};
+let synced = false;           // true once this device has loaded the sheet, so it never overwrites it blindly
+let pushTimer = null;
+
+function payload() {
+  const samples = new Set(state.stores.filter(s => s.sample).map(s => s.id));
+  const keep = x => !samples.has(x.storeId);
+  return {
+    marts: state.stores.filter(s => !s.sample).map(s => [s.id, s.name, s.address || '', s.phone || '', s.notes || '']),
+    products: state.products.filter(keep).map(p => [p.id, p.storeId, p.sku, p.name, p.category, p.unit, p.cost, p.price, p.qty, p.reorder]),
+    movements: state.moves.filter(keep).slice(0, 1000).map(m => [m.id, m.ts, m.storeId, m.productId, m.type, m.delta, m.after, m.note || '']),
+    counts: state.counts.filter(keep).map(c => [c.id, c.storeId, c.ts, c.counter || '', countItems(c), countOff(c), c.valueDiff || 0])
+  };
+}
+function queuePush() {
+  if (!syncKey || !synced) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushRemote, 800);
+}
+async function pushRemote() {
+  if (!syncKey) return;
+  sync.status = 'saving'; renderSync();
+  try {
+    const res = await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({key: syncKey, action: 'save', data: payload()})});
+    const j = await res.json();
+    if (j.error) throw new Error(j.error);
+    sync.status = 'ok'; sync.last = Date.now(); sync.error = '';
+  } catch (e) {
+    sync.status = 'error'; sync.error = e.message || 'Could not reach the sheet';
+  }
+  renderSync();
+}
+async function pullRemote() {
+  if (!syncKey) { sync.status = 'nokey'; renderSync(); return; }
+  sync.status = 'loading'; renderSync();
+  try {
+    const res = await fetch(`${SCRIPT_URL}?action=load&key=${encodeURIComponent(syncKey)}`);
+    const j = await res.json();
+    if (j.error) throw new Error(j.error);
+    const d = j.data;
+    const remoteMarts = d.marts.filter(r => r[0]);
+    if (!remoteMarts.length) {
+      // Empty sheet: upload this device's mart data, if it has any.
+      synced = true;
+      if (state.stores.some(s => !s.sample)) await pushRemote();
+      else { sync.status = 'ok'; sync.last = Date.now(); renderSync(); }
+    } else {
+      state.stores = remoteMarts.map(r => ({id:String(r[0]), name:String(r[1]), address:String(r[2] || ''), phone:String(r[3] || ''), notes:String(r[4] || ''), sample:false}));
+      state.products = d.products.filter(r => r[0]).map(r => ({id:String(r[0]), storeId:String(r[1]), sku:String(r[2]), name:String(r[3]),
+        category:String(r[4]), unit:String(r[5]), cost:Number(r[6]), price:Number(r[7]), qty:Number(r[8]), reorder:Number(r[9])}));
+      state.moves = d.movements.filter(r => r[0]).map(r => ({id:String(r[0]), ts:toMs(r[1]), storeId:String(r[2]), productId:String(r[3]),
+        type:String(r[4]), delta:Number(r[5]), after:Number(r[6]), note:String(r[7] || '')})).sort((a, b) => b.ts - a.ts);
+      state.counts = d.counts.filter(r => r[0]).map(r => ({id:String(r[0]), storeId:String(r[1]), ts:toMs(r[2]), counter:String(r[3] || ''),
+        items:Number(r[4]), itemsOff:Number(r[5]), valueDiff:Number(r[6])}));
+      if (!state.stores.some(s => s.id === state.currentStore)) state.currentStore = state.stores[0] ? state.stores[0].id : null;
+      synced = true;
+      saveLocal();
+      sync.status = 'ok'; sync.last = Date.now(); sync.error = '';
+      renderSync(); render();
+    }
+  } catch (e) {
+    sync.status = 'error'; sync.error = e.message || 'Could not reach the sheet';
+    renderSync();
+  }
+}
+function renderSync() {
+  const labels = {nokey:'Not connected', idle:'Not connected', loading:'Loading from sheet…', saving:'Saving…', ok:'Connected', error:'Sync problem'};
+  const line = labels[sync.status] + (sync.status === 'ok' && sync.last ? ' · ' + new Date(sync.last).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : '');
+  const side = $('#syncline'); if (side) side.textContent = 'Sheet: ' + line;
+  const panel = $('#sync-state');
+  if (panel) panel.innerHTML = `<strong>${esc(line)}</strong>${sync.status === 'error' ? `<div class="err">${esc(sync.error)}</div>` : ''}`;
+}
+
+/* ---------- helpers ---------- */
+const cur = () => state.stores.find(s => s.id === state.currentStore) || null;
+const curProducts = () => state.products.filter(p => p.storeId === state.currentStore);
+const curMoves = () => state.moves.filter(m => m.storeId === state.currentStore);
+const storeValue = id => state.products.filter(p => p.storeId === id).reduce((a, p) => a + p.qty * p.cost, 0);
+const lastCount = () => state.counts.filter(c => c.storeId === state.currentStore).sort((a, b) => b.ts - a.ts)[0] || null;
+function weekendStart() {
+  const d = new Date();
+  const sinceSat = (d.getDay() + 1) % 7;
+  const sat = new Date(d);
+  sat.setDate(d.getDate() - sinceSat);
+  sat.setHours(0, 0, 0, 0);
+  return sat.getTime();
+}
+function countDue() {
+  const weekend = [0, 6].includes(new Date().getDay());
+  const lc = lastCount();
+  return weekend && (!lc || lc.ts < weekendStart());
+}
+const getDraft = () => state.countDrafts[state.currentStore] || null;
+function startDraft() {
+  const expected = {};
+  curProducts().forEach(p => { expected[p.id] = p.qty; });
+  state.countDrafts[state.currentStore] = {startedAt: Date.now(), counter: '', expected, counted: {}};
+  save();
+}
+function updateVariance(pid) {
+  const d = getDraft(); if (!d) return;
+  const cell = document.getElementById('var-' + pid);
+  if (cell) {
+    const c = d.counted[pid];
+    if (c === undefined) { cell.textContent = '—'; cell.className = 'num'; }
+    else {
+      const v = round3(c - d.expected[pid]);
+      cell.textContent = (v > 0 ? '+' : '') + num(v);
+      cell.className = 'num ' + (v < 0 ? 'bad-text' : v > 0 ? 'good-text' : '');
+    }
+  }
+  const prog = document.getElementById('progress');
+  if (prog) prog.textContent = `${Object.keys(d.counted).length} of ${curProducts().length} counted`;
+}
+
+/* ---------- accounts (kept on each device, separate from mart data) ---------- */
+const USERS_KEY = 'mart-stock-users-v1';
+const SESSION_KEY = 'mart-stock-session';
+let users = (() => { try { return JSON.parse(localStorage.getItem(USERS_KEY)) || []; } catch (e) { return []; } })();
+let me = null;
+let authMode = 'login';
+function saveUsers() { try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch (e) {} }
+const isAdmin = () => !!me && me.role === 'admin';
+const allowedView = v => isAdmin() || !['admin', 'marts'].includes(v);
+const newSalt = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+async function hashPass(pass, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 150000, hash: 'SHA-256'}, key, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function guard(u, role, active) {
+  if (u.id === me.id && (role !== 'admin' || !active)) return "You can't turn off or demote your own account.";
+  const otherAdmins = users.filter(x => x.id !== u.id && x.role === 'admin' && x.active).length;
+  if (!(role === 'admin' && active) && otherAdmins === 0) return 'Keep at least one active admin.';
+  return null;
+}
+function showAuth() {
+  authMode = users.length ? 'login' : 'setup';
+  const setup = authMode === 'setup';
+  $('#auth-title').textContent = setup ? 'Create the owner account' : 'Sign in';
+  $('#auth-sub').textContent = setup ? 'No accounts exist yet. This first account is an admin.' : 'Enter your username and password.';
+  $('#name-wrap').hidden = !setup;
+  $('#authbtn').textContent = setup ? 'Create account' : 'Sign in';
+  $('#authform').reset();
+  $('#autherr').textContent = '';
+  $('#auth').hidden = false;
+  $('#app').hidden = true;
+}
+function signIn(u) {
+  me = u;
+  try { sessionStorage.setItem(SESSION_KEY, u.id); } catch (e) {}
+  $('#auth').hidden = true;
+  $('#app').hidden = false;
+  ui.view = state.stores.length ? 'dashboard' : 'marts';
+  render();
+}
+function signOut() {
+  me = null; ui.pendingUser = null;
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  showAuth();
+}
+async function handleAuth(f) {
+  const err = m => { $('#autherr').textContent = m; };
+  const username = f.user.value.trim().toLowerCase(), pass = f.pass.value;
+  if (!username || !pass) return err('Enter your username and password.');
+  if (authMode === 'setup') {
+    const fullname = f.display.value.trim();
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) return err('Username: 3 to 30 letters, numbers, dots, dashes or underscores.');
+    if (!fullname) return err('Enter your full name.');
+    if (pass.length < 6) return err('Use at least 6 characters for the password.');
+    const salt = newSalt();
+    const owner = {id: uid(), username, name: fullname, role: 'admin', salt, hash: await hashPass(pass, salt), active: true};
+    users.push(owner); saveUsers(); signIn(owner);
+    return;
+  }
+  const u = users.find(x => x.username === username);
+  if (u && !u.active) return err('This account is turned off. Ask an admin to turn it back on.');
+  if (!u || await hashPass(pass, u.salt) !== u.hash) return err('Wrong username or password.');
+  signIn(u);
+}
+async function handleUserForm(f) {
+  const err = m => { $('#usererr').textContent = m; };
+  const username = f.username.value.trim().toLowerCase(), fullname = f.fullname.value.trim(),
+        role = f.role.value, pass = f.password.value;
+  if (!username || !fullname) return err('Username and full name are required.');
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) return err('Username: 3 to 30 letters, numbers, dots, dashes or underscores.');
+  if (pass.length < 6) return err('The password needs at least 6 characters.');
+  const existing = users.find(u => u.username === username);
+  if (existing) { const bad = guard(existing, role, true); if (bad) return err(bad); }
+  const salt = newSalt(), hash = await hashPass(pass, salt);
+  if (existing) Object.assign(existing, {name: fullname, role, salt, hash, active: true});
+  else users.push({id: uid(), username, name: fullname, role, salt, hash, active: true});
+  saveUsers(); render(); toast(existing ? 'User updated' : 'User added');
+}
+function usersCard() {
+  const rows = users.map(u => {
+    const self = u.id === me.id;
+    const actions = self ? '<span class="sub" style="font-size:12px">You</span>'
+      : ui.pendingUser === u.id
+        ? `<span class="row"><button class="btn sm danger" data-action="confirm-del-user" data-id="${u.id}">Yes, delete</button><button class="btn sm" data-action="cancel-del-user">Keep</button></span>`
+        : `<span class="row"><button class="btn sm" data-action="toggle-user" data-id="${u.id}">${u.active ? 'Turn off' : 'Turn on'}</button>
+           <button class="btn sm" data-action="change-role" data-id="${u.id}">${u.role === 'admin' ? 'Make staff' : 'Make admin'}</button>
+           <button class="btn sm danger" data-action="ask-del-user" data-id="${u.id}">Delete</button></span>`;
+    return `<tr><td><div>${esc(u.name)}</div><div class="sku">${esc(u.username)}</div></td>
+      <td>${u.role === 'admin' ? 'Admin' : 'Staff'}</td>
+      <td>${u.active ? '<span class="pill ok">Active</span>' : '<span class="pill out">Off</span>'}</td>
+      <td>${actions}</td></tr>`;
+  }).join('');
+  return `<div class="card">
+    <h2>Users on this device</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Person</th><th>Role</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <form id="userform" class="grid-form" style="margin-top:14px" novalidate>
+      <label class="field"><span>Username</span><input name="username" maxlength="30" autocomplete="off" placeholder="e.g. sokha"></label>
+      <label class="field"><span>Full name</span><input name="fullname" maxlength="60"></label>
+      <label class="field"><span>Role</span>
+        <select name="role"><option value="staff">Staff: stock, counts and reports</option><option value="admin">Admin: everything</option></select></label>
+      <label class="field"><span>Temporary password</span><input name="password" type="password" minlength="6" autocomplete="new-password"></label>
+      <div class="full">
+        <p class="sub" style="font-size:12px;margin:0 0 8px">If the username already exists, this resets its password, name and role. Accounts are stored on each device, so add staff on every device they will use.</p>
+        <p class="err" id="usererr"></p>
+        <button class="btn primary" type="submit">Save user</button>
+      </div>
+    </form>
+  </div>`;
+}
+
+/* ---------- stock rules ---------- */
+function applyMove({productId, type, qty, note}) {
+  const p = state.products.find(x => x.id === productId);
+  if (!p) return 'Choose an item.';
+  let delta;
+  if (type === 'in') delta = qty;
+  else if (type === 'sale') {
+    if (qty > p.qty) return `Only ${num(p.qty)} ${p.unit} on hand.`;
+    delta = -qty;
+  } else delta = round3(qty - p.qty);
+  p.qty = round3(p.qty + delta);
+  state.moves.unshift({id:uid(), ts:Date.now(), productId, type, delta, after:p.qty, note, storeId:p.storeId});
+  state.moves = state.moves.slice(0, 1000);
+  save();
+  return null;
+}
+function toCSV() {
+  const q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const head = ['sku','name','category','unit','on_hand','reorder_at','cost','price'];
+  return [head.join(','), ...curProducts().map(p =>
+    [p.sku,p.name,p.category,p.unit,p.qty,p.reorder,p.cost,p.price].map(q).join(','))].join('\n');
+}
+
+/* ---------- views ---------- */
+const kpi = (label, val, alert) => `<div class="kpi ${alert ? 'alert' : ''}"><div class="label">${label}</div><div class="val">${val}</div></div>`;
+const noMart = () => `<div class="head"><div><h1>No mart yet</h1><p class="sub">Add your mart to start tracking stock.</p></div></div>
+  <div class="card empty"><div class="row" style="justify-content:center"><button class="btn primary" data-action="add-store">Add mart</button></div></div>`;
+
+function moveRows(list) {
+  if (!list.length) return `<tr><td colspan="5" class="empty">No movements yet.</td></tr>`;
+  return list.map(m => {
+    const p = state.products.find(x => x.id === m.productId);
+    return `<tr><td>${fmtTime(m.ts)}</td><td>${esc(p ? p.name : 'Removed item')}</td><td>${ACT[m.type]}</td>
+      <td class="num">${m.delta > 0 ? '+' : ''}${num(m.delta)}</td><td class="num">${num(m.after)}</td></tr>`;
+  }).join('');
+}
+const moveHead = `<thead><tr><th>When</th><th>Item</th><th>Action</th><th class="num">Change</th><th class="num">On hand</th></tr></thead>`;
+
+function viewDashboard() {
+  if (!cur()) return noMart();
+  const P = curProducts();
+  const units = P.reduce((a, p) => a + p.qty, 0);
+  const cost = P.reduce((a, p) => a + p.qty * p.cost, 0);
+  const retail = P.reduce((a, p) => a + p.qty * p.price, 0);
+  const flagged = P.filter(p => status(p) !== 'ok').sort((a, b) => a.qty - b.qty);
+  return `
+  <div class="head">
+    <div><h1>${esc(cur().name)}</h1><p class="sub">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</p></div>
+    <div class="row"><button class="btn" data-go="movements">Record movement</button><button class="btn primary" data-action="add-product">Add product</button></div>
+  </div>
+  <section class="kpis">
+    ${kpi('Products', num(P.length))}
+    ${kpi('Units on hand', num(units))}
+    ${kpi('Stock at cost', money(cost))}
+    ${kpi('Retail value', money(retail))}
+    ${kpi('Need reorder', num(flagged.length), flagged.length > 0)}
+  </section>
+  <div class="grid2">
+    <div class="card">
+      <h2>Reorder list</h2>
+      ${flagged.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>Item</th><th class="num">On hand</th><th class="num">Reorder at</th><th class="num">Top up to</th></tr></thead>
+        <tbody>${flagged.map(p => `<tr>
+          <td><div>${esc(p.name)}</div><div class="sku">${esc(p.sku)}</div></td>
+          <td class="num">${num(p.qty)} ${esc(p.unit)}</td><td class="num">${num(p.reorder)}</td>
+          <td class="num">+${num(suggest(p))} ${esc(p.unit)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="sub" style="font-size:12px">"Top up to" adds stock until on hand is twice the reorder level.</p>`
+      : `<div class="empty">Everything is above its reorder level.</div>`}
+    </div>
+    <div class="card">
+      <h2>Recent movements</h2>
+      <div class="table-wrap"><table>${moveHead}<tbody>${moveRows(curMoves().slice(0, 8))}</tbody></table></div>
+    </div>
+  </div>`;
+}
+
+function viewProducts() {
+  if (!cur()) return noMart();
+  const cats = [...new Set([...state.categories, ...curProducts().map(p => p.category)])].sort();
+  return `
+  <div class="head">
+    <div><h1>Products</h1><p class="sub">${esc(cur().name)} · ${num(curProducts().length)} items</p></div>
+    <button class="btn primary" data-action="add-product">Add product</button>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input id="q" type="search" placeholder="Search name or SKU" value="${esc(ui.q)}" style="max-width:280px" aria-label="Search products">
+      <select id="cat" style="max-width:200px" aria-label="Filter by category">
+        <option value="">All categories</option>
+        ${cats.map(c => `<option value="${esc(c)}" ${c === ui.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>SKU</th><th>Item</th><th class="num">On hand</th><th class="num">Reorder at</th>
+        <th class="num">Cost</th><th class="num">Price</th><th>Status</th><th></th></tr></thead>
+      <tbody id="ptbody"></tbody>
+    </table></div>
+  </div>`;
+}
+function rowHtml(p) {
+  const actions = ui.pendingDelete === p.id
+    ? `<span class="row"><button class="btn sm danger" data-action="confirm-delete" data-id="${p.id}">Yes, delete</button><button class="btn sm" data-action="cancel-delete">Keep</button></span>`
+    : `<span class="row"><button class="btn sm" data-action="edit" data-id="${p.id}">Edit</button><button class="btn sm" data-action="ask-delete" data-id="${p.id}">Delete</button></span>`;
+  return `<tr>
+    <td class="sku">${esc(p.sku)}</td>
+    <td><div>${esc(p.name)}</div><div class="sku">${esc(p.category)} · per ${esc(p.unit)}</div></td>
+    <td class="num">${num(p.qty)}</td><td class="num">${num(p.reorder)}</td>
+    <td class="num">${money(p.cost)}</td><td class="num">${money(p.price)}</td>
+    <td>${pill(p)}</td><td>${actions}</td></tr>`;
+}
+function fillProducts() {
+  const tb = $('#ptbody'); if (!tb) return;
+  const q = ui.q.trim().toLowerCase();
+  const list = curProducts()
+    .filter(p => (!ui.cat || p.category === ui.cat) && (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  tb.innerHTML = list.length ? list.map(rowHtml).join('')
+    : `<tr><td colspan="8" class="empty">${curProducts().length ? 'No items match.' : 'No products yet. Add your first item.'}</td></tr>`;
+}
+
+function viewMovements() {
+  if (!cur()) return noMart();
+  const opts = curProducts().map(p => `<option value="${p.id}">${esc(p.name)} (${num(p.qty)} ${esc(p.unit)})</option>`).join('');
+  const kinds = [['in','Receive'],['sale','Sell'],['count','Count']];
+  return `
+  <div class="head"><div><h1>Stock movements</h1><p class="sub">${esc(cur().name)} · every change is recorded here.</p></div></div>
+  <div class="grid2">
+    <form class="card" id="mform" novalidate>
+      <h2>Record movement</h2>
+      <div class="grid-form">
+        <div class="field full"><span>Action</span>
+          <div class="seg" role="group" aria-label="Action">
+            ${kinds.map(([k, l], i) => `<button type="button" data-kind="${k}" aria-pressed="${i === 0}">${l}</button>`).join('')}
+          </div>
+          <input type="hidden" id="mtype" value="in">
+        </div>
+        <label class="field full"><span>Item</span>
+          <select id="mprod" required><option value="">Choose an item</option>${opts}</select></label>
+        <label class="field full"><span>Quantity (in the item's unit)</span>
+          <input id="mqty" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label class="field full"><span>Note (optional)</span>
+          <input id="mnote" maxlength="120" placeholder="Supplier, reason, invoice"></label>
+      </div>
+      <p class="sub" style="font-size:12px;margin:8px 0 0">For a count, enter the total you counted on the shelf. The difference is logged.</p>
+      <p class="err" id="merr"></p>
+      <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">Save movement</button></div>
+    </form>
+    <div class="card">
+      <div class="head" style="margin-bottom:12px">
+        <h2 style="margin:0">History</h2>
+        <select id="mfilter" style="width:auto" aria-label="Filter by action">
+          <option value="">All actions</option>
+          ${Object.entries(ACT).map(([k, l]) => `<option value="${k}" ${k === ui.mtype ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="table-wrap"><table>${moveHead}<tbody id="mbody"></tbody></table></div>
+    </div>
+  </div>`;
+}
+function fillMoves() {
+  const tb = $('#mbody'); if (!tb) return;
+  tb.innerHTML = moveRows(curMoves().filter(m => !ui.mtype || m.type === ui.mtype).slice(0, 150));
+}
+
+function historyCard() {
+  const list = state.counts.filter(c => c.storeId === state.currentStore).sort((a, b) => b.ts - a.ts);
+  return `<div class="card"><h2>Past counts</h2><div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Counted by</th><th class="num">Items</th><th class="num">Items off</th><th class="num">Value difference</th></tr></thead>
+    <tbody>${list.length ? list.map(c => `<tr><td>${fmtDate(c.ts)}</td><td>${esc(c.counter || '—')}</td>
+      <td class="num">${num(countItems(c))}</td><td class="num">${num(countOff(c))}</td>
+      <td class="num">${money(c.valueDiff)}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">No counts yet.</td></tr>'}</tbody>
+  </table></div></div>`;
+}
+
+function viewCount() {
+  if (!cur()) return noMart();
+  const lc = lastCount();
+  const d = getDraft();
+  const last = lc ? `Last count ${fmtDate(lc.ts)}${lc.counter ? ' by ' + esc(lc.counter) : ''}` : 'No counts yet';
+  const head = `<div class="head"><div><h1>Stock count</h1><p class="sub">${esc(cur().name)} · ${last}</p></div>
+    ${d ? '' : `<button class="btn primary" data-action="start-count">Start weekend count</button>`}</div>`;
+  const dueNote = countDue() ? `<div class="banner"><span>A weekend count is due. Start it when the team is ready.</span></div>` : '';
+  if (!d) {
+    return head + dueNote + `<div class="card empty">No count in progress. Start one so the team can count every item.
+      Progress is saved as they go, so the count can span several days.</div>` + historyCard();
+  }
+  curProducts().forEach(p => { if (!(p.id in d.expected)) d.expected[p.id] = p.qty; });
+  save();
+  const items = curProducts().sort((a, b) => a.name.localeCompare(b.name));
+  const counted = Object.keys(d.counted).length;
+  return head + dueNote + `
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:12px">
+      <label class="field" style="min-width:220px"><span>Counted by</span>
+        <input id="counter" value="${esc(d.counter)}" maxlength="40" placeholder="Staff name"></label>
+      <div class="sub" id="progress">${counted} of ${items.length} counted</div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th></tr></thead>
+      <tbody>${items.map(p => {
+        const c = d.counted[p.id];
+        const v = c === undefined ? null : round3(c - d.expected[p.id]);
+        const cls = v === null ? '' : v < 0 ? 'bad-text' : v > 0 ? 'good-text' : '';
+        return `<tr><td><div>${esc(p.name)}</div><div class="sku">${esc(p.sku)} · ${esc(p.unit)}</div></td>
+          <td class="num">${num(d.expected[p.id])}</td>
+          <td class="num"><input type="number" min="0" step="any" inputmode="decimal" data-count="${p.id}"
+            value="${c === undefined ? '' : c}" aria-label="Counted ${esc(p.name)}" style="width:110px;margin-left:auto;text-align:right"></td>
+          <td class="num ${cls}" id="var-${p.id}">${v === null ? '—' : (v > 0 ? '+' : '') + num(v)}</td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <p class="err" id="fin-err"></p>
+    <div class="row" style="justify-content:space-between;margin-top:12px">
+      ${ui.pendingDiscard
+        ? `<span class="row"><button class="btn danger" data-action="confirm-discard-count">Yes, discard this count</button><button class="btn" data-action="cancel-discard-count">Keep</button></span>`
+        : `<button class="btn" data-action="ask-discard-count">Discard count</button>`}
+      <button class="btn primary" data-action="finish-count">Finish count and update stock</button>
+    </div>
+  </div>` + historyCard();
+}
+
+function finishCount() {
+  const d = getDraft();
+  const err = m => { $('#fin-err').textContent = m; };
+  if (!d) return;
+  if (!d.counter.trim()) return err('Enter the name of the person counting.');
+  const items = curProducts();
+  const missing = items.filter(p => d.counted[p.id] === undefined).length;
+  if (missing) return err(`${missing} item${missing === 1 ? '' : 's'} not counted yet. Enter 0 for items that are empty.`);
+  const who = d.counter.trim();
+  const lines = [];
+  let valueDiff = 0;
+  items.forEach(p => {
+    const counted = d.counted[p.id], expected = d.expected[p.id];
+    const delta = round3(counted - expected);
+    valueDiff += delta * p.cost;
+    lines.push({productId: p.id, expected, counted, delta});
+    applyMove({productId: p.id, type: 'count', qty: counted, note: `Weekend count by ${who}`});
+  });
+  state.counts.push({id: uid(), storeId: state.currentStore, ts: Date.now(), counter: who, lines,
+    items: lines.length, itemsOff: lines.filter(l => l.delta !== 0).length, valueDiff: round3(valueDiff)});
+  delete state.countDrafts[state.currentStore];
+  ui.pendingDiscard = false;
+  save(); render(); toast('Count saved and stock updated');
+}
+
+function viewReports() {
+  if (!cur()) return noMart();
+  const cats = {};
+  curProducts().forEach(p => {
+    if (!cats[p.category]) cats[p.category] = {n:0, units:0, cost:0, retail:0};
+    const c = cats[p.category];
+    c.n++; c.units += p.qty; c.cost += p.qty * p.cost; c.retail += p.qty * p.price;
+  });
+  const rows = Object.entries(cats).sort((a, b) => b[1].retail - a[1].retail);
+  const total = rows.reduce((a, [, c]) => a + c.retail, 0) || 1;
+  return `
+  <div class="head"><div><h1>Reports</h1><p class="sub">${esc(cur().name)} · where your stock value sits.</p></div></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Value by category</h2>
+      ${rows.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>Category</th><th class="num">Items</th><th class="num">Units</th><th class="num">Cost</th><th class="num">Retail</th><th>Share of retail</th></tr></thead>
+        <tbody>${rows.map(([k, c]) => `<tr><td>${esc(k)}</td><td class="num">${c.n}</td><td class="num">${num(c.units)}</td>
+          <td class="num">${money(c.cost)}</td><td class="num">${money(c.retail)}</td>
+          <td><div class="bar"><i style="width:${(c.retail / total * 100).toFixed(1)}%"></i></div></td></tr>`).join('')}</tbody>
+      </table></div>` : `<div class="empty">No stock yet.</div>`}
+    </div>
+    <div class="card">
+      <h2>Stock list as CSV</h2>
+      <p class="sub" style="margin:0 0 10px">Copy this into a spreadsheet to share or print.</p>
+      <textarea id="csv" rows="12" readonly style="font:12px/1.4 var(--font-mono)">${esc(toCSV())}</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn primary" data-action="copy-csv">Copy CSV</button></div>
+    </div>
+  </div>`;
+}
+
+function viewSync() {
+  return `
+  <div class="head"><div><h1>Sync</h1><p class="sub">Your stock data is kept in the Google Sheet "Mart Stock".</p></div></div>
+  <div class="card">
+    <h2>Connection</h2>
+    <div id="sync-state" style="margin-bottom:12px"></div>
+    <form id="syncform" class="row" novalidate>
+      <input name="key" type="password" autocomplete="off" placeholder="Sync secret word" style="max-width:320px" aria-label="Sync secret word">
+      <button class="btn primary" type="submit">Save word and sync</button>
+    </form>
+    <div class="row" style="margin-top:10px"><button class="btn" data-action="sync-now">Sync now</button></div>
+    <p class="sub" style="font-size:12px;margin-top:14px">Enter the same secret word on each device once. Changes are saved to the sheet automatically a moment after each edit.
+      If two people change the same mart at the same time, the later save replaces the earlier one, so sync before you start editing.</p>
+  </div>`;
+}
+
+function viewMarts() {
+  const rows = state.stores.map(s => {
+    const ps = state.products.filter(p => p.storeId === s.id);
+    return {s, n: ps.length, val: storeValue(s.id), low: ps.filter(p => status(p) !== 'ok').length};
+  });
+  const head = `<div class="head"><div><h1>Marts</h1><p class="sub">Each mart keeps its own products and movements.</p></div>
+    <button class="btn primary" data-action="add-store">Add mart</button></div>`;
+  if (!rows.length) return head + `<div class="card empty">No marts yet. Add your first mart to start tracking stock.</div>`;
+  return head + `<div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Mart</th><th>Address</th><th class="num">Items</th><th class="num">Stock at cost</th><th class="num">Need reorder</th><th></th></tr></thead>
+    <tbody>${rows.map(({s, n, val, low}) => {
+      const current = s.id === state.currentStore;
+      const actions = ui.pendingStore === s.id
+        ? `<span class="row"><button class="btn sm danger" data-action="confirm-delete-store" data-id="${s.id}">Yes, delete</button><button class="btn sm" data-action="cancel-delete-store">Keep</button></span>`
+        : `<span class="row"><button class="btn sm" data-action="open-store" data-id="${s.id}">${current ? 'Open' : 'Switch'}</button>
+            <button class="btn sm" data-action="edit-store" data-id="${s.id}">Edit</button>
+            <button class="btn sm" data-action="ask-delete-store" data-id="${s.id}">Delete</button></span>`;
+      return `<tr>
+        <td><div>${esc(s.name)}${current ? ' <span class="pill ok">Current</span>' : ''}</div>${s.phone ? `<div class="sku">${esc(s.phone)}</div>` : ''}</td>
+        <td>${esc(s.address || '—')}${s.notes ? `<div class="sku">${esc(s.notes)}</div>` : ''}</td>
+        <td class="num">${num(n)}</td><td class="num">${money(val)}</td><td class="num">${num(low)}</td>
+        <td>${actions}</td></tr>`;
+    }).join('')}</tbody>
+  </table></div></div>`;
+}
+
+function viewAdmin() {
+  const bytes = new Blob([JSON.stringify(state)]).size;
+  const usage = bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB';
+  const backupText = JSON.stringify(state, null, 2);
+  const logRows = state.moves.slice(0, 50).map(m => {
+    const p = state.products.find(x => x.id === m.productId);
+    const s = state.stores.find(x => x.id === m.storeId);
+    return `<tr><td>${fmtTime(m.ts)}</td><td>${esc(s ? s.name : 'Removed mart')}</td><td>${esc(p ? p.name : 'Removed item')}</td>
+      <td>${ACT[m.type]}</td><td class="num">${m.delta > 0 ? '+' : ''}${num(m.delta)}</td><td class="num">${num(m.after)}</td></tr>`;
+  }).join('');
+  const catRows = state.categories.map(c => {
+    const n = state.products.filter(p => p.category === c).length;
+    return `<tr><td>${esc(c)}</td><td class="num">${num(n)}</td><td>${n
+      ? '<span class="sub" style="font-size:12px">In use</span>'
+      : `<button class="btn sm danger" data-action="remove-cat" data-id="${esc(c)}">Remove</button>`}</td></tr>`;
+  }).join('');
+  return `
+  <div class="head"><div><h1>Admin</h1><p class="sub">Users, categories, backups and data across all marts.</p></div></div>
+  ${usersCard()}
+  <section class="kpis">
+    ${kpi('Marts', num(state.stores.length))}
+    ${kpi('Products', num(state.products.length))}
+    ${kpi('Movements logged', num(state.moves.length))}
+    ${kpi('Data size', usage)}
+  </section>
+  <div class="grid2">
+    <div class="card">
+      <h2>Categories</h2>
+      <form id="catform" class="row" style="margin-bottom:12px" novalidate>
+        <input name="cat" maxlength="30" placeholder="New category name" aria-label="New category name" style="max-width:260px">
+        <button class="btn primary" type="submit">Add category</button>
+      </form>
+      <p class="err" id="caterr"></p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Category</th><th class="num">Items</th><th></th></tr></thead>
+        <tbody>${catRows}</tbody>
+      </table></div>
+    </div>
+    <div style="display:grid;gap:16px;min-width:0">
+      <div class="card">
+        <h2>Backup</h2>
+        <p class="sub" style="margin:0 0 10px">Copy this text and keep it somewhere safe.</p>
+        <textarea id="backuptxt" rows="5" readonly style="font:12px/1.4 var(--font-mono)">${esc(backupText)}</textarea>
+        <div class="row" style="margin-top:10px"><button class="btn primary" data-action="copy-backup">Copy backup</button></div>
+      </div>
+      <div class="card">
+        <h2>Restore</h2>
+        <p class="sub" style="margin:0 0 10px">Paste a backup, then confirm. Restoring replaces all current data, including the sheet once it syncs.</p>
+        <form id="restoreform" novalidate>
+          <textarea id="restoretxt" rows="5" placeholder="Paste a backup here" style="font:12px/1.4 var(--font-mono)">${esc(ui.restoreText || '')}</textarea>
+          <p class="err" id="resterr"></p>
+          <div class="row" style="margin-top:8px">
+            ${ui.restoreData
+              ? `<button class="btn sm danger" type="submit">Yes, replace all data</button><button type="button" class="btn sm" data-action="cancel-restore">Cancel</button>`
+              : `<button class="btn" type="submit">Check backup</button>`}
+          </div>
+        </form>
+      </div>
+      <div class="card" style="border-color:var(--bad)">
+        <h2>Erase all data</h2>
+        <p class="sub" style="margin:0 0 12px">Removes every mart, product, movement and count from this browser and from the sheet. Copy a backup first.</p>
+        ${ui.pendingWipe
+          ? `<div class="row"><button class="btn danger" data-action="confirm-wipe">Yes, erase everything</button><button class="btn" data-action="cancel-wipe">Keep my data</button></div>`
+          : `<button class="btn danger" data-action="ask-wipe">Erase all data</button>`}
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Activity across all marts</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>When</th><th>Mart</th><th>Item</th><th>Action</th><th class="num">Change</th><th class="num">On hand</th></tr></thead>
+      <tbody>${logRows || '<tr><td colspan="6" class="empty">No activity yet.</td></tr>'}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function copyText(txt, okMsg, fallbackEl) {
+  const fallback = () => { if (fallbackEl) fallbackEl.select(); toast('Select the text and copy it'); };
+  try { navigator.clipboard.writeText(txt).then(() => toast(okMsg), fallback); }
+  catch (e) { fallback(); }
+}
+
+const views = {dashboard: viewDashboard, products: viewProducts, movements: viewMovements, count: viewCount,
+  reports: viewReports, sync: viewSync, marts: viewMarts, admin: viewAdmin};
+
+function render() {
+  if (!allowedView(ui.view)) ui.view = 'dashboard';
+  document.querySelectorAll('#nav button').forEach(b =>
+    b.setAttribute('aria-current', b.dataset.view === ui.view ? 'page' : 'false'));
+  document.querySelectorAll('#nav button').forEach(b => { b.hidden = !allowedView(b.dataset.view); });
+  $('#meline').textContent = me ? `${me.name} · ${me.role === 'admin' ? 'Admin' : 'Staff'}` : '';
+  const sel = $('#storesel');
+  sel.innerHTML = state.stores.length
+    ? state.stores.map(s => `<option value="${s.id}" ${s.id === state.currentStore ? 'selected' : ''}>${esc(s.name)}</option>`).join('')
+    : `<option value="">No marts yet</option>`;
+  sel.disabled = !state.stores.length;
+  $('#pcount').textContent = curProducts().length || '';
+  const c = cur();
+  $('#banner').innerHTML = c && c.sample ? `<div class="banner">
+      <span>${esc(c.name)} holds sample items so you can see how it works. Remove it to start with your own mart.</span>
+      <div class="row"><button class="btn sm" data-action="remove-samples">Remove sample mart</button></div></div>` : '';
+  if (c && countDue() && ui.view !== 'count') {
+    $('#banner').innerHTML += `<div class="banner"><span>The weekend stock count is due for ${esc(c.name)}.</span>
+      <div class="row"><button class="btn sm" data-view="count">Open stock count</button></div></div>`;
+  }
+  $('#view').innerHTML = views[ui.view]();
+  if (ui.view === 'products') fillProducts();
+  if (ui.view === 'movements') fillMoves();
+  renderSync();
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+/* ---------- dialogs ---------- */
+function openProductForm(id) {
+  if (!cur()) return toast('Add a mart first');
+  const f = $('#pform'); f.reset();
+  const p = id ? state.products.find(x => x.id === id) : null;
+  ui.editId = p ? p.id : null;
+  $('#dtitle').textContent = p ? 'Edit product' : 'Add product';
+  $('#openwrap').hidden = !!p;
+  $('#pcat').innerHTML = state.categories.map(c => `<option>${esc(c)}</option>`).join('');
+  f.sku.value = p ? p.sku : '';
+  f.name.value = p ? p.name : '';
+  f.unit.value = p ? p.unit : 'pcs';
+  f.category.value = p ? p.category : 'Pantry';
+  f.reorder.value = p ? p.reorder : 0;
+  f.cost.value = p ? p.cost : '';
+  f.price.value = p ? p.price : '';
+  f.qty.value = 0;
+  $('#perr').textContent = '';
+  $('#dlg').showModal();
+  f.name.focus();
+}
+function openStoreForm(id) {
+  const f = $('#sform'); f.reset();
+  const s = id ? state.stores.find(x => x.id === id) : null;
+  ui.editStoreId = s ? s.id : null;
+  $('#stitle').textContent = s ? 'Edit mart' : 'Add mart';
+  f.name.value = s ? s.name : '';
+  f.address.value = s ? s.address : '';
+  f.phone.value = s ? s.phone : '';
+  f.notes.value = s ? s.notes : '';
+  $('#serr').textContent = '';
+  $('#sdlg').showModal();
+  f.name.focus();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-view],[data-go],[data-action],[data-kind]');
+  if (!t) return;
+  if (t.dataset.view || t.dataset.go) {
+    ui.view = t.dataset.view || t.dataset.go;
+    ui.pendingDelete = null; ui.pendingStore = null; ui.pendingUser = null;
+    render(); return;
+  }
+  if (t.dataset.kind) {
+    $('#mtype').value = t.dataset.kind;
+    document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+    return;
+  }
+  const id = t.dataset.id;
+  switch (t.dataset.action) {
+    case 'add-product': openProductForm(); break;
+    case 'edit': openProductForm(id); break;
+    case 'ask-delete': ui.pendingDelete = id; fillProducts(); break;
+    case 'cancel-delete': ui.pendingDelete = null; fillProducts(); break;
+    case 'confirm-delete':
+      state.products = state.products.filter(p => p.id !== id);
+      ui.pendingDelete = null; save(); render(); toast('Item deleted'); break;
+
+    case 'add-store': openStoreForm(); break;
+    case 'edit-store': openStoreForm(id); break;
+    case 'open-store':
+      state.currentStore = id; ui.view = 'dashboard'; ui.pendingStore = null; save(); render(); break;
+    case 'ask-delete-store': ui.pendingStore = id; render(); break;
+    case 'cancel-delete-store': ui.pendingStore = null; render(); break;
+    case 'confirm-delete-store': {
+      state.stores = state.stores.filter(s => s.id !== id);
+      state.products = state.products.filter(p => p.storeId !== id);
+      state.moves = state.moves.filter(m => m.storeId !== id);
+      state.counts = state.counts.filter(c => c.storeId !== id);
+      if (state.currentStore === id) state.currentStore = state.stores[0] ? state.stores[0].id : null;
+      ui.pendingStore = null; save(); render(); toast('Mart deleted'); break;
+    }
+    case 'remove-samples': {
+      const ids = state.stores.filter(s => s.sample).map(s => s.id);
+      state.stores = state.stores.filter(s => !s.sample);
+      state.products = state.products.filter(p => !ids.includes(p.storeId));
+      state.moves = state.moves.filter(m => !ids.includes(m.storeId));
+      if (!state.stores.some(s => s.id === state.currentStore)) state.currentStore = state.stores[0] ? state.stores[0].id : null;
+      save(); render(); toast('Sample mart removed'); break;
+    }
+
+    case 'start-count': startDraft(); render(); break;
+    case 'finish-count': finishCount(); break;
+    case 'ask-discard-count': ui.pendingDiscard = true; render(); break;
+    case 'cancel-discard-count': ui.pendingDiscard = false; render(); break;
+    case 'confirm-discard-count':
+      delete state.countDrafts[state.currentStore];
+      ui.pendingDiscard = false; save(); render(); toast('Count discarded'); break;
+
+    case 'copy-csv': copyText(toCSV(), 'CSV copied', $('#csv')); break;
+    case 'sync-now': clearTimeout(pushTimer); if (synced) { pushRemote().then(pullRemote); } else pullRemote(); break;
+
+    case 'sign-out': signOut(); break;
+    case 'toggle-user': {
+      const u = users.find(x => x.id === id); if (!u) break;
+      const bad = guard(u, u.role, !u.active);
+      if (bad) { toast(bad); break; }
+      u.active = !u.active; saveUsers(); render(); toast(u.active ? 'User turned on' : 'User turned off'); break;
+    }
+    case 'change-role': {
+      const u = users.find(x => x.id === id); if (!u) break;
+      const role = u.role === 'admin' ? 'staff' : 'admin';
+      const bad = guard(u, role, u.active);
+      if (bad) { toast(bad); break; }
+      u.role = role; saveUsers(); render(); toast('Role updated'); break;
+    }
+    case 'ask-del-user': ui.pendingUser = id; render(); break;
+    case 'cancel-del-user': ui.pendingUser = null; render(); break;
+    case 'confirm-del-user': {
+      const u = users.find(x => x.id === id); if (!u) break;
+      const bad = guard(u, 'staff', false);
+      if (bad) { toast(bad); break; }
+      users = users.filter(x => x.id !== id); ui.pendingUser = null;
+      saveUsers(); render(); toast('User deleted'); break;
+    }
+
+    case 'copy-backup': copyText(JSON.stringify(state, null, 2), 'Backup copied', $('#backuptxt')); break;
+    case 'ask-wipe': ui.pendingWipe = true; render(); break;
+    case 'cancel-wipe': ui.pendingWipe = false; render(); break;
+    case 'confirm-wipe':
+      state = {stores:[], products:[], moves:[], categories:[...CATS], counts:[], countDrafts:{}, currentStore:null};
+      ui.pendingWipe = false; ui.view = 'marts'; save(); render(); toast('All data erased'); break;
+    case 'cancel-restore': ui.restoreData = null; ui.restoreText = ''; render(); break;
+    case 'remove-cat':
+      if (!state.products.some(p => p.category === id)) {
+        state.categories = state.categories.filter(c => c !== id); save(); render(); toast('Category removed');
+      }
+      break;
+
+    case 'close-dlg': t.closest('dialog').close(); break;
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { ui.q = e.target.value; fillProducts(); }
+  if (e.target.id === 'counter' && getDraft()) { getDraft().counter = e.target.value; save(); }
+  if (e.target.dataset.count) {
+    const d = getDraft(); const pid = e.target.dataset.count;
+    if (d) {
+      if (e.target.value === '') delete d.counted[pid];
+      else d.counted[pid] = parseFloat(e.target.value);
+      save(); updateVariance(pid);
+    }
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'cat') { ui.cat = e.target.value; fillProducts(); }
+  if (e.target.id === 'mfilter') { ui.mtype = e.target.value; fillMoves(); }
+  if (e.target.id === 'storesel' && e.target.value) {
+    state.currentStore = e.target.value; ui.pendingDelete = null; save(); render();
+  }
+});
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'authform') { handleAuth(e.target); return; }
+  if (e.target.id === 'userform') { handleUserForm(e.target); return; }
+
+  if (e.target.id === 'syncform') {
+    const key = e.target.key.value.trim();
+    if (!key) { toast('Enter the secret word'); return; }
+    syncKey = key;
+    try { localStorage.setItem(SYNC_KEY_STORE, key); } catch (err) {}
+    e.target.reset();
+    pullRemote();
+    return;
+  }
+
+  if (e.target.id === 'catform') {
+    const name = e.target.cat.value.trim();
+    if (!name) { $('#caterr').textContent = 'Enter a category name.'; return; }
+    if (state.categories.some(c => c.toLowerCase() === name.toLowerCase())) {
+      $('#caterr').textContent = 'That category already exists.'; return;
+    }
+    state.categories.push(name); save(); render(); toast('Category added');
+    return;
+  }
+
+  if (e.target.id === 'restoreform') {
+    if (ui.restoreData) {
+      state = ui.restoreData; ui.restoreData = null; ui.restoreText = '';
+      save(); ui.view = 'dashboard'; render(); toast('Backup restored');
+      return;
+    }
+    const txt = $('#restoretxt').value.trim();
+    let data = null;
+    try { data = JSON.parse(txt); } catch (err) { data = null; }
+    if (!data || !Array.isArray(data.stores) || !Array.isArray(data.products) || !Array.isArray(data.moves)) {
+      $('#resterr').textContent = 'That is not a valid backup. Copy the full backup text and try again.';
+      return;
+    }
+    data.categories = Array.isArray(data.categories) ? data.categories : [...CATS];
+    data.counts = Array.isArray(data.counts) ? data.counts : [];
+    data.countDrafts = data.countDrafts && typeof data.countDrafts === 'object' ? data.countDrafts : {};
+    if (!data.stores.some(s => s.id === data.currentStore)) data.currentStore = data.stores[0] ? data.stores[0].id : null;
+    ui.restoreText = txt; ui.restoreData = data; render();
+    return;
+  }
+
+  if (e.target.id === 'sform') {
+    const f = e.target;
+    const name = f.name.value.trim();
+    if (!name) { $('#serr').textContent = 'Enter the mart name.'; return; }
+    const data = {name, address: f.address.value.trim(), phone: f.phone.value.trim(), notes: f.notes.value.trim()};
+    if (ui.editStoreId) {
+      Object.assign(state.stores.find(s => s.id === ui.editStoreId), data);
+      save(); $('#sdlg').close(); render(); toast('Mart updated');
+    } else {
+      const id = uid();
+      state.stores.push({id, ...data, sample: false});
+      state.currentStore = id; ui.view = 'dashboard';
+      save(); $('#sdlg').close(); render(); toast('Mart added');
+    }
+    return;
+  }
+
+  if (e.target.id === 'pform') {
+    const f = e.target;
+    const err = m => { $('#perr').textContent = m; };
+    if (!cur()) return err('Add a mart first.');
+    const sku = f.sku.value.trim(), name = f.name.value.trim();
+    if (!sku || !name) return err('SKU and item name are required.');
+    if (curProducts().some(p => p.sku.toLowerCase() === sku.toLowerCase() && p.id !== ui.editId))
+      return err('Another item in this mart uses that SKU.');
+    const reorder = parseFloat(f.reorder.value || 0), cost = parseFloat(f.cost.value || 0),
+          price = parseFloat(f.price.value || 0), openQty = parseFloat(f.qty.value || 0);
+    if ([reorder, cost, price, openQty].some(n => !isFinite(n) || n < 0))
+      return err('Numbers cannot be negative.');
+    const p = ui.editId ? state.products.find(x => x.id === ui.editId) : null;
+    const item = {sku, name, category: f.category.value, unit: f.unit.value,
+                  reorder, cost, price, qty: p ? p.qty : openQty};
+    if (p) Object.assign(p, item);
+    else {
+      const newP = {id: uid(), ...item, storeId: state.currentStore};
+      state.products.push(newP);
+      if (newP.qty > 0) state.moves.unshift({id:uid(), ts:Date.now(), productId:newP.id,
+        type:'open', delta:newP.qty, after:newP.qty, note:'Opening stock', storeId:newP.storeId});
+    }
+    save(); $('#dlg').close(); render(); toast(p ? 'Product updated' : 'Product added');
+    return;
+  }
+
+  if (e.target.id === 'mform') {
+    const err = m => { $('#merr').textContent = m; };
+    const type = $('#mtype').value, productId = $('#mprod').value;
+    const qty = parseFloat($('#mqty').value);
+    if (!productId) return err('Choose an item.');
+    if (!isFinite(qty) || qty < 0 || (type !== 'count' && qty === 0))
+      return err(type === 'count' ? 'Enter the counted total (0 or more).' : 'Enter a quantity above zero.');
+    const res = applyMove({productId, type, qty: round3(qty), note: $('#mnote').value.trim()});
+    if (res) return err(res);
+    toast('Movement saved'); render();
+  }
+});
+
+/* ---------- boot ---------- */
+saveLocal();
+const savedId = (() => { try { return sessionStorage.getItem(SESSION_KEY); } catch (e) { return null; } })();
+const remembered = users.find(u => u.id === savedId && u.active);
+if (remembered) signIn(remembered); else showAuth();
+if (syncKey) pullRemote(); else renderSync();
+</script>
+</body>
+</html>
