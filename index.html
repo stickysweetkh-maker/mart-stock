@@ -800,7 +800,39 @@ function periodCard() {
         <td class="num">${num(g.sold)}</td><td class="num">${money(g.sales)}</td><td class="num">${num(g.damaged)}</td></tr>`).join('')
         : '<tr><td colspan="5" class="empty">No movements yet.</td></tr>'}</tbody>
     </table></div>
+    ${badRange ? '' : itemsTable(kind)}
   </div>`;
+}
+
+function rangeFor(kind) {
+  const now = new Date();
+  if (kind === 'custom') return {start: new Date(ui.from + 'T00:00').getTime(), end: new Date(ui.to + 'T23:59:59.999').getTime(), label: `${ui.from} to ${ui.to}`};
+  if (kind === 'monthly') return {start: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), end: now.getTime(), label: 'this month'};
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  return {start: mon.getTime(), end: now.getTime(), label: 'this week'};
+}
+function itemsTable(kind) {
+  const {start, end, label} = rangeFor(kind);
+  const moves = curMoves().filter(m => m.ts >= start && m.ts <= end);
+  const rows = curProducts().map(p => {
+    const r = {p, received: 0, sold: 0, damaged: 0};
+    moves.forEach(m => {
+      if (m.productId !== p.id) return;
+      if (m.type === 'in') r.received += m.delta;
+      else if (m.type === 'sale') r.sold -= m.delta;
+      else if (m.type === 'damage') r.damaged -= m.delta;
+    });
+    return r;
+  }).filter(r => r.received || r.sold || r.damaged)
+    .sort((a, b) => b.damaged - a.damaged || b.sold - a.sold);
+  return `<h3 style="margin:18px 0 8px;font-size:15px">Items ${label}</h3>
+    ${rows.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th class="num">Added</th><th class="num">Sold</th><th class="num">Damaged / lost</th><th class="num">On hand now</th><th>Problem</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td>${esc(r.p.name)}<div class="sku">${esc(r.p.sku)}</div></td>
+        <td class="num">${num(r.received)}</td><td class="num">${num(r.sold)}</td>
+        <td class="num">${num(r.damaged)}</td><td class="num">${num(r.p.qty)}</td>
+        <td>${r.damaged > 0 ? '<span class="pill out">Damaged</span> ' : ''}${status(r.p) !== 'ok' ? '<span class="sub">Low stock</span>' : ''}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<div class="empty">No item movements in this period.</div>'}`;
 }
 
 function viewReports() {
