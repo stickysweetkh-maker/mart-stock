@@ -823,6 +823,14 @@ function viewMarts() {
 }
 
 function viewAdmin() {
+  const overview = state.stores.map(s => {
+    const ps = state.products.filter(p => p.storeId === s.id);
+    const low = ps.filter(p => status(p) !== 'ok').length;
+    const last = state.moves.find(m => m.storeId === s.id);
+    return `<tr><td>${esc(s.name)}${s.id === state.currentStore ? ' <span class="sub" style="font-size:12px">(open)</span>' : ''}</td>
+      <td class="num">${num(ps.length)}</td><td class="num">${num(low)}</td>
+      <td>${last ? fmtTime(last.ts) : '<span class="sub">No activity</span>'}</td></tr>`;
+  }).join('');
   const bytes = new Blob([JSON.stringify(state)]).size;
   const usage = bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB';
   const backupText = JSON.stringify(state, null, 2);
@@ -847,6 +855,13 @@ function viewAdmin() {
     ${kpi('Movements logged', num(state.moves.length))}
     ${kpi('Data size', usage)}
   </section>
+  <div class="card">
+    <h2>Marts overview</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Mart</th><th class="num">Items</th><th class="num">Low or out</th><th>Last activity</th></tr></thead>
+      <tbody>${overview || '<tr><td colspan="4" class="empty">No marts yet.</td></tr>'}</tbody>
+    </table></div>
+  </div>
   <div class="grid2">
     <div class="card">
       <h2>Categories</h2>
@@ -890,7 +905,7 @@ function viewAdmin() {
     </div>
   </div>
   <div class="card">
-    <h2>Activity across all marts</h2>
+    <div class="row" style="justify-content:space-between"><h2>Activity across all marts</h2><button class="btn sm" data-action="copy-activity">Copy activity CSV</button></div>
     <div class="table-wrap"><table>
       <thead><tr><th>When</th><th>Mart</th><th>Item</th><th>Action</th><th class="num">Change</th><th class="num">On hand</th></tr></thead>
       <tbody>${logRows || '<tr><td colspan="6" class="empty">No activity yet.</td></tr>'}</tbody>
@@ -1031,6 +1046,15 @@ document.addEventListener('click', e => {
       ui.pendingDiscard = false; save(); render(); toast('Count discarded'); break;
 
     case 'copy-csv': copyText(toCSV(), 'CSV copied', $('#csv')); break;
+    case 'copy-activity': {
+      const q = v => `"${String(v).replace(/"/g, '""')}"`;
+      const rows = state.moves.map(m => {
+        const p = state.products.find(x => x.id === m.productId);
+        const s = state.stores.find(x => x.id === m.storeId);
+        return [new Date(m.ts).toISOString(), s ? s.name : 'Removed mart', p ? p.name : 'Removed item', ACT[m.type], m.delta, m.after].map(q).join(',');
+      });
+      copyText(['when,mart,item,action,change,on_hand', ...rows].join('\n'), 'Activity CSV copied'); break;
+    }
     case 'sync-now': clearTimeout(pushTimer); if (synced) { pushRemote().then(pullRemote); } else pullRemote(); break;
 
     case 'sign-out': signOut(); break;
