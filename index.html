@@ -255,7 +255,7 @@ function payload() {
     marts: state.stores.filter(s => !s.sample).map(s => [s.id, s.name, s.address || '', s.phone || '', s.notes || '']),
     products: state.products.filter(keep).map(p => [p.id, p.storeId, p.sku, p.name, p.category, p.unit, p.cost, p.price, p.qty, p.reorder, p.discount > 0 ? p.discount : '']),
     movements: state.moves.filter(keep).slice(0, 1000).map(m => [m.id, m.ts, m.storeId, m.productId, m.type, m.delta, m.after, m.note || '']),
-    counts: state.counts.filter(keep).map(c => [c.id, c.storeId, c.ts, c.counter || '', countItems(c), countOff(c), c.valueDiff || 0]),
+    counts: state.counts.filter(keep).map(c => [c.id, c.storeId, c.ts, c.counter || '', countItems(c), countOff(c), c.valueDiff || 0, JSON.stringify(c.lines || [])]),
     users: users.map(u => [u.id, u.username, u.name, u.role, u.active ? 'yes' : 'no', u.salt, u.hash])
   };
 }
@@ -310,7 +310,8 @@ async function pullRemote() {
       state.moves = d.movements.filter(r => r[0]).map(r => ({id:String(r[0]), ts:toMs(r[1]), storeId:String(r[2]), productId:String(r[3]),
         type:String(r[4]), delta:Number(r[5]), after:Number(r[6]), note:String(r[7] || '')})).sort((a, b) => b.ts - a.ts);
       state.counts = d.counts.filter(r => r[0]).map(r => ({id:String(r[0]), storeId:String(r[1]), ts:toMs(r[2]), counter:String(r[3] || ''),
-        items:Number(r[4]), itemsOff:Number(r[5]), valueDiff:Number(r[6])}));
+        items:Number(r[4]), itemsOff:Number(r[5]), valueDiff:Number(r[6]),
+        lines: (() => { try { return JSON.parse(r[7] || '[]'); } catch (e) { return []; } })()}));
       if (!state.stores.some(s => s.id === state.currentStore)) state.currentStore = state.stores[0] ? state.stores[0].id : null;
       synced = true;
       saveLocal();
