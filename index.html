@@ -139,7 +139,8 @@ dialog::backdrop{background:rgb(0 0 0 / .45)}
       <label class="field"><span>Unit</span>
         <input name="unit" id="punit" list="unitlist" maxlength="12" autocomplete="off" placeholder="pcs, kg, L, pack or your own"><datalist id="unitlist"></datalist></label>
       <label class="field full"><span>Item name</span><input name="name" maxlength="80"></label>
-      <label class="field"><span>Category</span><input name="category" id="pcat" list="catlist" maxlength="30" autocomplete="off" placeholder="Pick or type a new category"><datalist id="catlist"></datalist></label>
+      <label class="field"><span>Category</span><select name="category" id="pcat"></select>
+        <input id="pcatnew" maxlength="30" autocomplete="off" placeholder="Type the new category" style="display:none;margin-top:6px"></label>
       <label class="field"><span>Reorder at (units)</span><input name="reorder" type="number" min="0" step="any"></label>
       <label class="field"><span>Cost per unit</span><input name="cost" type="number" min="0" step="0.01"></label>
       <label class="field"><span>Sell price per unit</span><input name="price" type="number" min="0" step="0.01"></label>
@@ -1076,13 +1077,14 @@ function openProductForm(id) {
   $('#dtitle').textContent = p ? 'Edit product' : 'Add product';
   $('#openwrap').hidden = !!p;
   const cats = [...new Set([...state.categories, ...state.products.map(p => p.category)].filter(Boolean))].sort();
-  $('#catlist').innerHTML = cats.map(c => `<option value="${esc(c)}"></option>`).join('');
+  $('#pcat').innerHTML = cats.map(c => `<option>${esc(c)}</option>`).join('') + (isAdmin() ? '<option value="__new__">+ Add new category…</option>' : '');
+  $('#pcatnew').style.display = 'none'; $('#pcatnew').value = '';
   const units = [...new Set(['pcs', 'kg', 'L', 'pack', ...state.products.map(p => p.unit)].filter(Boolean))];
   $('#unitlist').innerHTML = units.map(u => `<option value="${esc(u)}"></option>`).join('');
   f.sku.value = p ? p.sku : '';
   f.name.value = p ? p.name : '';
   f.unit.value = p ? p.unit : 'pcs';
-  f.category.value = p ? p.category : 'Pantry';
+  f.category.value = p ? p.category : (cats.includes('Pantry') ? 'Pantry' : (cats[0] || ''));
   f.reorder.value = p ? p.reorder : 0;
   f.cost.value = p ? p.cost : '';
   f.price.value = p ? p.price : '';
@@ -1235,6 +1237,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'cat') { ui.cat = e.target.value; fillProducts(); }
   if (e.target.id === 'mfilter') { ui.mtype = e.target.value; fillMoves(); }
   if (e.target.id === 'cprod') { ui.cprod = e.target.value; render(); }
+  if (e.target.id === 'pcat') $('#pcatnew').style.display = e.target.value === '__new__' ? '' : 'none';
   if (e.target.id === 'rfrom' || e.target.id === 'rto') { ui[e.target.id === 'rfrom' ? 'from' : 'to'] = e.target.value; render(); }
   if (e.target.id === 'storesel' && e.target.value) {
     state.currentStore = e.target.value; ui.pendingDelete = null; save(); render();
@@ -1320,7 +1323,7 @@ document.addEventListener('submit', e => {
     if (discount !== null && (!isFinite(discount) || discount < 0 || discount >= 100))
       return err('The discount must be between 0 and 99%.');
     const p = ui.editId ? state.products.find(x => x.id === ui.editId) : null;
-    const category = f.category.value.trim(), unit = f.unit.value.trim();
+    const category = (f.category.value === '__new__' ? $('#pcatnew').value : f.category.value).trim(), unit = f.unit.value.trim();
     if (!category) return err('Choose or type a category.');
     if (!unit) return err('Enter a unit, for example pcs or kg.');
     const knownCat = state.categories.some(c => c.toLowerCase() === category.toLowerCase());
