@@ -143,7 +143,7 @@ dialog::backdrop{background:rgb(0 0 0 / .45)}
       <label class="field"><span>Reorder at (units)</span><input name="reorder" type="number" min="0" step="any"></label>
       <label class="field"><span>Cost per unit</span><input name="cost" type="number" min="0" step="0.01"></label>
       <label class="field"><span>Sell price per unit</span><input name="price" type="number" min="0" step="0.01"></label>
-      <label class="field"><span>Discount price (optional)</span><input name="discount" type="number" min="0" step="0.01" placeholder="Leave empty for no discount"></label>
+      <label class="field"><span>Discount % (optional)</span><input name="discount" type="number" min="0" max="99" step="any" placeholder="e.g. 10 for 10% off"></label>
       <label class="field full" id="openwrap"><span>Opening on hand</span><input name="qty" type="number" min="0" step="any"></label>
     </div>
     <p class="err" id="perr"></p>
@@ -523,7 +523,7 @@ function applyMove({productId, type, qty, note}) {
 }
 function toCSV() {
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const head = ['sku','name','category','unit','on_hand','reorder_at','cost','price','discount_price'];
+  const head = ['sku','name','category','unit','on_hand','reorder_at','cost','price','discount_percent'];
   return [head.join(','), ...curProducts().map(p =>
     [p.sku,p.name,p.category,p.unit,p.qty,p.reorder,p.cost,p.price,p.discount > 0 ? p.discount : ''].map(q).join(','))].join('\n');
 }
@@ -605,7 +605,7 @@ function viewProducts() {
     </table></div>
   </div>`;
 }
-const effPrice = p => (p.discount > 0 ? p.discount : p.price);
+const effPrice = p => (p.discount > 0 ? Math.round(p.price * (100 - p.discount)) / 100 : p.price);
 function rowHtml(p) {
   const actions = ui.pendingDelete === p.id
     ? `<span class="row"><button class="btn sm danger" data-action="confirm-delete" data-id="${p.id}">Yes, delete</button><button class="btn sm" data-action="cancel-delete">Keep</button></span>`
@@ -614,7 +614,7 @@ function rowHtml(p) {
     <td class="sku">${esc(p.sku)}</td>
     <td><div>${esc(p.name)}</div><div class="sku">${esc(p.category)} · per ${esc(p.unit)}</div></td>
     <td class="num">${num(p.qty)}</td><td class="num">${num(p.reorder)}</td>
-    <td class="num">${money(p.cost)}</td><td class="num">${p.discount > 0 ? `<s class="sub">${money(p.price)}</s> <b>${money(p.discount)}</b>` : money(p.price)}</td>
+    <td class="num">${money(p.cost)}</td><td class="num">${p.discount > 0 ? `<s class="sub">${money(p.price)}</s> <b>${money(effPrice(p))}</b> <span class="sub" style="font-size:12px">-${num(p.discount)}%</span>` : money(p.price)}</td>
     <td>${pill(p)}</td><td>${actions}</td></tr>`;
 }
 function fillProducts() {
@@ -1198,8 +1198,8 @@ document.addEventListener('submit', e => {
     if ([reorder, cost, price, openQty].some(n => !isFinite(n) || n < 0))
       return err('Numbers cannot be negative.');
     const discount = f.discount.value.trim() === '' ? null : parseFloat(f.discount.value);
-    if (discount !== null && (!isFinite(discount) || discount < 0 || discount >= price))
-      return err('The discount price must be lower than the sell price.');
+    if (discount !== null && (!isFinite(discount) || discount < 0 || discount >= 100))
+      return err('The discount must be between 0 and 99%.');
     const p = ui.editId ? state.products.find(x => x.id === ui.editId) : null;
     const item = {sku, name, category: f.category.value, unit: f.unit.value,
                   reorder, cost, price, discount, qty: p ? p.qty : openQty};
